@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zorklist Beta — Clean List & Multi-Format Exporter</title>
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          boxShadow: {
+            soft: '0 2px 12px -2px rgba(0, 0, 0, 0.06), 0 1px 3px -1px rgba(0, 0, 0, 0.04)',
+            card: '0 10px 30px -10px rgba(0, 0, 0, 0.08)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Client-Side Document Libraries: docx & PptxGenJS -->
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+
+  <style>
+    /* Custom scrollbar & drag styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(156, 163, 175, 0.55);
+    }
+    .dragging-item {
+      opacity: 0.45;
+      transform: scale(0.99);
+    }
+    .drag-over-top {
+      border-top: 2px solid #6366f1 !important;
+    }
+    .drag-over-bottom {
+      border-bottom: 2px solid #6366f1 !important;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-toast {
+      animation: fadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500/20 selection:text-indigo-600 dark:selection:text-indigo-300">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo + BETA Badge -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center shadow-sm">
+          <!-- Crisp geometric Z / checklist mark -->
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 7h14L5 17h14" />
+          </svg>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-lg tracking-tight">Zorklist</span>
+          <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30">
+            BETA
+          </span>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2">
+        <button
+          id="btnLoadExample"
+          type="button"
+          class="text-xs font-medium px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 transition flex items-center gap-1.5"
+          title="Load sample productivity list"
+        >
+          <svg class="w-3.5 h-3.5 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/>
+          </svg>
+          <span>Load Example</span>
+        </button>
+
+        <button
+          id="btnThemeToggle"
+          type="button"
+          aria-label="Toggle color theme"
+          class="p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 transition"
+        >
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+
+    <!-- Export Studio Card -->
+    <section aria-label="Export options" class="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-soft p-4 sm:p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Export Studio</h2>
+            <span id="saveStatus" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Saved locally
+            </span>
+          </div>
+          <!-- Export Toggles -->
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 mt-2">
+            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+              <input id="optIncludeCompleted" type="checkbox" checked class="rounded border-zinc-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 bg-zinc-50 dark:bg-zinc-800" />
+              <span>Include completed items</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+              <input id="optIncludeNotes" type="checkbox" checked class="rounded border-zinc-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 bg-zinc-50 dark:bg-zinc-800" />
+              <span>Include item notes & tags</span>
+            </label>
+            <button id="btnPreviewExport" type="button" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+              <span>Preview TXT / MD</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Export Format Buttons -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <!-- .TXT -->
+          <button
+            id="exportTxt"
+            type="button"
+            class="group flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50/70 dark:bg-zinc-800/70 hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-900 dark:hover:border-white transition text-xs font-semibold shadow-2xs"
+          >
+            <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 group-hover:bg-white/20 group-hover:text-inherit transition">.TXT</span>
+            <span>Plain Text</span>
+          </button>
+
+          <!-- .MD -->
+          <button
+            id="exportMd"
+            type="button"
+            class="group flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50/70 dark:bg-zinc-800/70 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition text-xs font-semibold shadow-2xs"
+          >
+            <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 group-hover:bg-white/20 group-hover:text-white transition">.MD</span>
+            <span>Markdown</span>
+          </button>
+
+          <!-- .DOCX -->
+          <button
+            id="exportDocx"
+            type="button"
+            class="group flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50/70 dark:bg-zinc-800/70 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition text-xs font-semibold shadow-2xs"
+          >
+            <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 group-hover:bg-white/20 group-hover:text-white transition">.DOCX</span>
+            <span>Word</span>
+          </button>
+
+          <!-- .PPTX -->
+          <button
+            id="exportPptx"
+            type="button"
+            class="group flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50/70 dark:bg-zinc-800/70 hover:bg-orange-600 hover:text-white hover:border-orange-600 transition text-xs font-semibold shadow-2xs"
+          >
+            <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300 group-hover:bg-white/20 group-hover:text-white transition">.PPTX</span>
+            <span>Slides</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Document / List Sheet -->
+    <section class="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-card overflow-hidden">
+
+      <!-- Document Header: Editable Title & Subtitle -->
+      <div class="p-6 sm:p-8 pb-5 border-b border-zinc-100 dark:border-zinc-800/80">
+        <input
+          id="listTitleInput"
+          type="text"
+          placeholder="Untitled List..."
+          class="w-full text-2xl sm:text-3xl font-bold tracking-tight bg-transparent border-0 focus:outline-none focus:ring-0 placeholder:text-zinc-300 dark:placeholder:text-zinc-700 text-zinc-900 dark:text-zinc-50"
+        />
+        <input
+          id="listSubtitleInput"
+          type="text"
+          placeholder="Add a brief description, goal, or date..."
+          class="w-full mt-2 text-sm text-zinc-500 dark:text-zinc-400 bg-transparent border-0 focus:outline-none focus:ring-0 placeholder:text-zinc-300 dark:placeholder:text-zinc-700"
+        />
+
+        <!-- Stats & Bulk Actions Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800/70 text-xs">
+          <div class="flex items-center gap-3 text-zinc-500 dark:text-zinc-400">
+            <span id="itemStats" class="font-medium text-zinc-700 dark:text-zinc-300">0 of 0 completed</span>
+            <div class="w-24 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+              <div id="progressBar" class="h-full bg-indigo-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="btnClearCompleted"
+              type="button"
+              class="px-2.5 py-1 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition disabled:opacity-40 disabled:pointer-events-none"
+            >
+              Clear Completed
+            </button>
+            <span class="text-zinc-300 dark:text-zinc-700">|</span>
+            <button
+              id="btnClearAll"
+              type="button"
+              class="px-2.5 py-1 rounded-md text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition disabled:opacity-40 disabled:pointer-events-none"
+            >
+              Clear All
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick-Add Item Bar -->
+      <div class="p-4 sm:px-8 bg-zinc-50/60 dark:bg-zinc-900/50 border-b border-zinc-100 dark:border-zinc-800/80">
+        <form id="addItemForm" class="space-y-2.5">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="relative flex-1">
+              <input
+                id="newItemText"
+                type="text"
+                placeholder="Add a new item... (Press Enter)"
+                autocomplete="off"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-950 text-sm focus:outline-none focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/15 transition placeholder:text-zinc-400 dark:placeholder:text-zinc-600"
+              />
+            </div>
+
+            <div class="flex items-center gap-2">
+              <select
+                id="newItemTag"
+                aria-label="Category or Priority Tag"
+                class="px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-950 text-xs font-medium text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-indigo-500 transition"
+              >
+                <option value="">No Tag</option>
+                <option value="High Priority">High Priority</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Idea">Idea</option>
+                <option value="Follow-up">Follow-up</option>
+              </select>
+
+              <button
+                type="button"
+                id="btnToggleNewNote"
+                title="Add optional note"
+                class="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-950 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+              </button>
+
+              <button
+                type="submit"
+                class="px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-xs font-semibold transition shadow-xs flex items-center gap-1.5 shrink-0"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Add</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Optional Sub-Note Input -->
+          <div id="newNoteContainer" class="hidden">
+            <input
+              id="newItemNote"
+              type="text"
+              placeholder="Optional sub-note, link, or extra detail..."
+              class="w-full px-3.5 py-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-xs text-zinc-600 dark:text-zinc-300 focus:outline-none focus:border-indigo-500 transition placeholder:text-zinc-400"
+            />
+          </div>
+        </form>
+      </div>
+
+      <!-- Interactive List Items Container -->
+      <div id="listContainer" class="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+        <!-- Items rendered dynamically via JS -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden py-16 px-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800/80 text-zinc-400 dark:text-zinc-500 mx-auto flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+        </div>
+        <h3 class="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Your list is empty</h3>
+        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-xs mx-auto">
+          Add tasks, notes, or outline points above, or load a sample template to test exporting.
+        </p>
+        <button
+          id="btnEmptyLoadExample"
+          type="button"
+          class="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 transition"
+        >
+          Load Example List
+        </button>
+      </div>
+    </section>
+
+    <!-- Subtle Footer -->
+    <footer class="text-center text-xs text-zinc-400 dark:text-zinc-600 pb-6">
+      Zorklist Beta &bull; 100% client-side list builder &amp; document generator (.txt, .md, .docx, .pptx)
+    </footer>
+  </main>
+
+  <!-- Preview Modal (TXT & Markdown) -->
+  <div id="previewModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-zinc-950/50 backdrop-blur-xs">
+    <div class="w-full max-w-2xl rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-sm">Export Preview</span>
+          <div class="inline-flex rounded-lg p-0.5 bg-zinc-100 dark:bg-zinc-800 text-xs">
+            <button id="tabPreviewMd" type="button" class="px-2.5 py-1 rounded-md font-mono font-medium bg-white dark:bg-zinc-700 shadow-2xs text-zinc-900 dark:text-white transition">.MD</button>
+            <button id="tabPreviewTxt" type="button" class="px-2.5 py-1 rounded-md font-mono font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition">.TXT</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnCopyPreview" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition">
+            Copy Text
+          </button>
+          <button id="btnClosePreview" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="p-5 overflow-y-auto bg-zinc-50 dark:bg-zinc-950 flex-1">
+        <pre id="previewContent" class="font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap break-words"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal (Replaces native confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-zinc-950/50 backdrop-blur-xs">
+    <div class="w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl p-5">
+      <h3 id="confirmTitle" class="text-base font-semibold text-zinc-900 dark:text-zinc-100">Confirm Action</h3>
+      <p id="confirmMessage" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">Are you sure you want to proceed?</p>
+      <div class="flex items-center justify-end gap-2 mt-5">
+        <button id="btnConfirmCancel" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition">
+          Cancel
+        </button>
+        <button id="btnConfirmProceed" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Application Logic -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. STATE & PERSISTENCE
+      // =========================================================================
+      const STORAGE_KEY = 'zorklist_beta_state_v1';
+      const THEME_KEY = 'zorklist_beta_theme';
+
+      const DEFAULT_LIST = {
+        title: 'Product Launch Checklist',
+        subtitle: 'Q1 release milestones & final review deliverables',
+        items: [
+          {
+            id: crypto.randomUUID ? crypto.randomUUID() : 'item-1',
+            text: 'Finalize landing page copy and pricing tiers',
+            note: 'Align messaging with user interview takeaways from last week',
+            tag: 'High Priority',
+            completed: true
+          },
+          {
+            id: crypto.randomUUID ? crypto.randomUUID() : 'item-2',
+            text: 'Verify client-side export engines (.docx, .pptx, .md, .txt)',
+            note: 'Ensure multi-slide pagination works smoothly for 20+ items',
+            tag: 'In Progress',
+            completed: false
+          },
+          {
+            id: crypto.randomUUID ? crypto.randomUUID() : 'item-3',
+            text: 'Prepare stakeholder slide deck for Friday sync',
+            note: 'Export directly from Zorklist to .pptx for quick review',
+            tag: 'Follow-up',
+            completed: false
+          },
+          {
+            id: crypto.randomUUID ? crypto.randomUUID() : 'item-4',
+            text: 'Explore keyboard shortcut cheat sheet modal',
+            note: '',
+            tag: 'Idea',
+            completed: false
+          }
+        ]
+      };
+
+      let state = loadState();
+      let draggedItemId = null;
+      let previewFormat = 'md';
+      let pendingConfirmCallback = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.warn('Could not load saved Zorklist state:', err);
+        }
+        return JSON.parse(JSON.stringify(DEFAULT_LIST));
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const statusEl = document.getElementById('saveStatus');
+          if (statusEl) {
+            statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Saved locally';
+          }
+        } catch (err) {
+          console.warn('Failed to save to localStorage:', err);
+        }
+      }
+
+      // =========================================================================
+      // 2. THEME MANAGEMENT (LIGHT / DARK)
+      // =========================================================================
+      function initTheme() {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      }
+
+      // =========================================================================
+      // 3. UI & TOAST NOTIFICATIONS
+      // =========================================================================
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+
+        const colors = {
+          success: 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-zinc-800 dark:border-zinc-200',
+          info: 'bg-indigo-600 text-white border-indigo-500',
+          error: 'bg-rose-600 text-white border-rose-500'
+        };
+
+        toast.className = `animate-toast pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium ${colors[type] || colors.success}`;
+        toast.innerHTML = `
+          <svg class="w-4 h-4 shrink-0 text-emerald-400 dark:text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span>${escapeHtml(message)}</span>
+        `;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        pendingConfirmCallback = onConfirm;
+        const modal = document.getElementById('confirmModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        const modal = document.getElementById('confirmModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        pendingConfirmCallback = null;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getTagBadgeClasses(tag) {
+        switch (tag) {
+          case 'High Priority':
+            return 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30';
+          case 'In Progress':
+            return 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
+          case 'Idea':
+            return 'bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30';
+          case 'Follow-up':
+            return 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30';
+          default:
+            return 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700';
+        }
+      }
+
+      // =========================================================================
+      // 4. LIST RENDERING & CRUD OPERATIONS
+      // =========================================================================
+      function renderList() {
+        const titleInput = document.getElementById('listTitleInput');
+        const subtitleInput = document.getElementById('listSubtitleInput');
+        const container = document.getElementById('listContainer');
+        const emptyState = document.getElementById('emptyState');
+        const statsEl = document.getElementById('itemStats');
+        const progressBar = document.getElementById('progressBar');
+        const btnClearCompleted = document.getElementById('btnClearCompleted');
+        const btnClearAll = document.getElementById('btnClearAll');
+
+        if (document.activeElement !== titleInput) {
+          titleInput.value = state.title || '';
+        }
+        if (document.activeElement !== subtitleInput) {
+          subtitleInput.value = state.subtitle || '';
+        }
+
+        const total = state.items.length;
+        const completed = state.items.filter(i => i.completed).length;
+        const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        statsEl.textContent = `${completed} of ${total} completed`;
+        progressBar.style.width = `${pct}%`;
+
+        btnClearCompleted.disabled = completed === 0;
+        btnClearAll.disabled = total === 0;
+
+        container.innerHTML = '';
+
+        if (total === 0) {
+          emptyState.classList.remove('hidden');
+          return;
+        } else {
+          emptyState.classList.add('hidden');
+        }
+
+        state.items.forEach((item, index) => {
+          const row = document.createElement('div');
+          row.className = 'group relative flex items-start gap-3 px-4 sm:px-8 py-4 bg-white dark:bg-zinc-900 hover:bg-zinc-50/90 dark:hover:bg-zinc-800/35 transition-colors';
+          row.draggable = true;
+          row.dataset.id = item.id;
+
+          // Drag-and-drop listeners
+          row.addEventListener('dragstart', (e) => {
+            draggedItemId = item.id;
+            row.classList.add('dragging-item');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', item.id);
+          });
+
+          row.addEventListener('dragend', () => {
+            draggedItemId = null;
+            row.classList.remove('dragging-item');
+            document.querySelectorAll('#listContainer > div').forEach(el => {
+              el.classList.remove('drag-over-top', 'drag-over-bottom');
+            });
+          });
+
+          row.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (!draggedItemId || draggedItemId === item.id) return;
+            const rect = row.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            row.classList.remove('drag-over-top', 'drag-over-bottom');
+            if (e.clientY < midY) {
+              row.classList.add('drag-over-top');
+            } else {
+              row.classList.add('drag-over-bottom');
+            }
+          });
+
+          row.addEventListener('dragleave', () => {
+            row.classList.remove('drag-over-top', 'drag-over-bottom');
+          });
+
+          row.addEventListener('drop', (e) => {
+            e.preventDefault();
+            row.classList.remove('drag-over-top', 'drag-over-bottom');
+            if (!draggedItemId || draggedItemId === item.id) return;
+
+            const fromIdx = state.items.findIndex(i => i.id === draggedItemId);
+            const toIdx = state.items.findIndex(i => i.id === item.id);
+            if (fromIdx === -1 || toIdx === -1) return;
+
+            const rect = row.getBoundingClientRect();
+            const insertAfter = e.clientY >= rect.top + rect.height / 2;
+
+            const [moved] = state.items.splice(fromIdx, 1);
+            let targetIndex = state.items.findIndex(i => i.id === item.id);
+            if (insertAfter) targetIndex += 1;
+            state.items.splice(targetIndex, 0, moved);
+
+            saveState();
+            renderList();
+          });
+
+          // Drag Handle (Desktop visual grip)
+          const dragHandle = document.createElement('div');
+          dragHandle.className = 'mt-1 text-zinc-300 dark:text-zinc-700 group-hover:text-zinc-400 dark:group-hover:text-zinc-500 cursor-grab active:cursor-grabbing hidden sm:flex items-center';
+          dragHandle.title = 'Drag to reorder';
+          dragHandle.innerHTML = `
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
+              <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
+              <circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
+            </svg>
+          `;
+
+          // Checkbox Button
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button';
+          checkBtn.ariaLabel = item.completed ? 'Mark incomplete' : 'Mark complete';
+          checkBtn.className = `mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+            item.completed
+              ? 'bg-indigo-600 border-indigo-600 text-white'
+              : 'border-zinc-300 dark:border-zinc-600 hover:border-indigo-500 bg-white dark:bg-zinc-950'
+          }`;
+          checkBtn.innerHTML = item.completed
+            ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+            : '';
+          checkBtn.addEventListener('click', () => {
+            item.completed = !item.completed;
+            saveState();
+            renderList();
+          });
+
+          // Content Column (Inline editable text + note + tag)
+          const contentCol = document.createElement('div');
+          contentCol.className = 'flex-1 min-w-0';
+
+          const topLine = document.createElement('div');
+          topLine.className = 'flex flex-wrap items-center gap-2';
+
+          const textInput = document.createElement('input');
+          textInput.type = 'text';
+          textInput.value = item.text;
+          textInput.ariaLabel = 'Item text';
+          textInput.className = `flex-1 min-w-[180px] text-sm font-medium bg-transparent border-0 p-0 focus:outline-none focus:ring-0 transition ${
+            item.completed
+              ? 'line-through text-zinc-400 dark:text-zinc-500'
+              : 'text-zinc-900 dark:text-zinc-100'
+          }`;
+          textInput.addEventListener('change', () => {
+            const val = textInput.value.trim();
+            if (val) {
+              item.text = val;
+              saveState();
+            } else {
+              textInput.value = item.text;
+            }
+          });
+          textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              textInput.blur();
+            }
+          });
+
+          topLine.appendChild(textInput);
+
+          if (item.tag) {
+            const tagBadge = document.createElement('span');
+            tagBadge.className = `text-[11px] font-medium px-2 py-0.5 rounded-full border shrink-0 ${getTagBadgeClasses(item.tag)}`;
+            tagBadge.textContent = item.tag;
+            topLine.appendChild(tagBadge);
+          }
+
+          contentCol.appendChild(topLine);
+
+          // Note input (editable inline if present or when adding note)
+          const noteInput = document.createElement('input');
+          noteInput.type = 'text';
+          noteInput.value = item.note || '';
+          noteInput.placeholder = 'Add detail or note...';
+          noteInput.ariaLabel = 'Item note';
+          noteInput.className = `w-full mt-1 text-xs bg-transparent border-0 p-0 focus:outline-none focus:ring-0 text-zinc-500 dark:text-zinc-400 placeholder:text-zinc-300 dark:placeholder:text-zinc-700 ${
+            item.note ? 'block' : 'hidden group-hover:block focus:block'
+          }`;
+          noteInput.addEventListener('change', () => {
+            item.note = noteInput.value.trim();
+            saveState();
+            renderList();
+          });
+          noteInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') noteInput.blur();
+          });
+
+          contentCol.appendChild(noteInput);
+
+          // Action Controls (Move Up, Move Down, Delete)
+          const actionsCol = document.createElement('div');
+          actionsCol.className = 'flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity shrink-0';
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.title = 'Move up';
+          upBtn.disabled = index === 0;
+          upBtn.className = 'p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/60 disabled:opacity-25 disabled:pointer-events-none transition';
+          upBtn.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
+          upBtn.addEventListener('click', () => moveItem(index, -1));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.title = 'Move down';
+          downBtn.disabled = index === state.items.length - 1;
+          downBtn.className = 'p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/60 disabled:opacity-25 disabled:pointer-events-none transition';
+          downBtn.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+          downBtn.addEventListener('click', () => moveItem(index, 1));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Delete item';
+          delBtn.className = 'p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition';
+          delBtn.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+          delBtn.addEventListener('click', () => {
+            state.items.splice(index, 1);
+            saveState();
+            renderList();
+          });
+
+          actionsCol.append(upBtn, downBtn, delBtn);
+          row.append(dragHandle, checkBtn, contentCol, actionsCol);
+          container.appendChild(row);
+        });
+      }
+
+      function moveItem(index, direction) {
+        const target = index + direction;
+        if (target < 0 || target >= state.items.length) return;
+        const temp = state.items[index];
+        state.items[index] = state.items[target];
+        state.items[target] = temp;
+        saveState();
+        renderList();
+      }
+
+      function addItem(text, note = '', tag = '') {
+        const cleanText = text.trim();
+        if (!cleanText) return;
+        state.items.push({
+          id: crypto.randomUUID ? crypto.randomUUID() : 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          text: cleanText,
+          note: note.trim(),
+          tag: tag,
+          completed: false
+        });
+        saveState();
+        renderList();
+      }
+
+      // =========================================================================
+      // 5. CLIENT-SIDE EXPORT ENGINE (.TXT, .MD, .DOCX, .PPTX)
+      // =========================================================================
+      function getExportData() {
+        const includeCompleted = document.getElementById('optIncludeCompleted').checked;
+        const includeNotes = document.getElementById('optIncludeNotes').checked;
+        const title = (state.title || '').trim() || 'Untitled Zorklist';
+        const subtitle = (state.subtitle || '').trim();
+        const items = includeCompleted
+          ? [...state.items]
+          : state.items.filter(item => !item.completed);
+
+        const safeSlug = title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'zorklist';
+
+        return { title, subtitle, items, includeNotes, safeSlug };
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 150);
+      }
+
+      // --- 5A. Plain Text (.txt) ---
+      function generateTxtContent() {
+        const { title, subtitle, items, includeNotes } = getExportData();
+        const lines = [];
+        lines.push(title.toUpperCase());
+        lines.push('='.repeat(Math.min(title.length, 60)));
+        if (subtitle) {
+          lines.push(subtitle);
+        }
+        lines.push('');
+
+        if (items.length === 0) {
+          lines.push('(No items to export)');
+        } else {
+          items.forEach((item) => {
+            const box = item.completed ? '[x]' : '[ ]';
+            const tagSuffix = (includeNotes && item.tag) ? ` [${item.tag}]` : '';
+            lines.push(`${box} ${item.text}${tagSuffix}`);
+            if (includeNotes && item.note) {
+              lines.push(`    - ${item.note}`);
+            }
+          });
+        }
+
+        lines.push('');
+        lines.push(`Generated with Zorklist Beta • ${new Date().toLocaleDateString()}`);
+        return lines.join('\n');
+      }
+
+      function exportToTxt() {
+        const { safeSlug } = getExportData();
+        const content = generateTxtContent();
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        triggerDownload(blob, `${safeSlug}.txt`);
+        showToast(`Exported ${safeSlug}.txt`);
+      }
+
+      // --- 5B. Markdown (.md) ---
+      function generateMdContent() {
+        const { title, subtitle, items, includeNotes } = getExportData();
+        const lines = [];
+        lines.push(`# ${title}`);
+        if (subtitle) {
+          lines.push('');
+          lines.push(`> ${subtitle}`);
+        }
+        lines.push('');
+
+        if (items.length === 0) {
+          lines.push('*No items to export.*');
+        } else {
+          items.forEach((item) => {
+            const box = item.completed ? '[x]' : '[ ]';
+            const tagBadge = (includeNotes && item.tag) ? ` \`${item.tag}\`` : '';
+            const formattedText = item.completed ? `~~${item.text}~~` : item.text;
+            lines.push(`- ${box} ${formattedText}${tagBadge}`);
+            if (includeNotes && item.note) {
+              lines.push(`  - *${item.note}*`);
+            }
+          });
+        }
+
+        lines.push('');
+        lines.push('---');
+        lines.push(`*Exported from Zorklist Beta*`);
+        return lines.join('\n');
+      }
+
+      function exportToMd() {
+        const { safeSlug } = getExportData();
+        const content = generateMdContent();
+        const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+        triggerDownload(blob, `${safeSlug}.md`);
+        showToast(`Exported ${safeSlug}.md`);
+      }
+
+      // --- 5C. Word Document (.docx) ---
+      async function exportToDocx() {
+        const { title, subtitle, items, includeNotes, safeSlug } = getExportData();
+
+        try {
+          if (window.docx) {
+            const { Document, Packer, Paragraph, TextRun, HeadingLevel, BorderStyle } = window.docx;
+
+            const children = [
+              new Paragraph({
+                text: title,
+                heading: HeadingLevel.HEADING_1,
+                spacing: { after: subtitle ? 100 : 240 }
+              })
+            ];
+
+            if (subtitle) {
+              children.push(
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: subtitle,
+                      italics: true,
+                      color: '52525B',
+                      size: 22
+                    })
+                  ],
+                  spacing: { after: 260 },
+                  border: {
+                    bottom: { color: 'E4E4E7', space: 8, style: BorderStyle.SINGLE, size: 6 }
+                  }
+                })
+              );
+            }
+
+            if (items.length === 0) {
+              children.push(
+                new Paragraph({
+                  children: [new TextRun({ text: 'No items in this list.', italics: true, color: '71717A' })]
+                })
+              );
+            } else {
+              items.forEach((item) => {
+                const checkboxChar = item.completed ? '☑  ' : '☐  ';
+                const itemRuns = [
+                  new TextRun({
+                    text: checkboxChar,
+                    bold: true,
+                    color: item.completed ? '4F46E5' : '3F3F46',
+                    size: 24
+                  }),
+                  new TextRun({
+                    text: item.text,
+                    strike: item.completed,
+                    color: item.completed ? '71717A' : '18181B',
+                    size: 23
+                  })
+                ];
+
+                if (includeNotes && item.tag) {
+                  itemRuns.push(
+                    new TextRun({
+                      text: `   [${item.tag}]`,
+                      bold: true,
+                      color: '4F46E5',
+                      size: 18
+                    })
+                  );
+                }
+
+                children.push(
+                  new Paragraph({
+                    children: itemRuns,
+                    spacing: { before: 80, after: (includeNotes && item.note) ? 40 : 100 }
+                  })
+                );
+
+                if (includeNotes && item.note) {
+                  children.push(
+                    new Paragraph({
+                      children: [
+                        new TextRun({
+                          text: item.note,
+                          italics: true,
+                          color: '52525B',
+                          size: 20
+                        })
+                      ],
+                      indent: { left: 420 },
+                      spacing: { after: 110 }
+                    })
+                  );
+                }
+              });
+            }
+
+            children.push(
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text: `Generated via Zorklist Beta • ${new Date().toLocaleDateString()}`,
+                    color: 'A1A1AA',
+                    size: 17
+                  })
+                ],
+                spacing: { before: 320 }
+              })
+            );
+
+            const doc = new Document({
+              sections: [{
+                properties: {},
+                children
+              }]
+            });
+
+            const blob = await Packer.toBlob(doc);
+            triggerDownload(blob, `${safeSlug}.docx`);
+            showToast(`Exported ${safeSlug}.docx`);
+            return;
+          }
+          throw new Error('docx library unavailable');
+        } catch (err) {
+          console.warn('Primary docx generator fallback triggered:', err);
+          // Fallback Word-compatible HTML document packaged with .docx extension
+          const htmlRows = items.map(item => {
+            const box = item.completed ? '&#9745;' : '&#9744;';
+            const style = item.completed ? 'text-decoration:line-through;color:#666;' : 'color:#111;';
+            const tag = (includeNotes && item.tag) ? ` <strong style="color:#4f46e5;">[${escapeHtml(item.tag)}]</strong>` : '';
+            const note = (includeNotes && item.note) ? `<div style="margin-left:22px;font-size:10pt;color:#555;font-style:italic;">${escapeHtml(item.note)}</div>` : '';
+            return `<p style="margin:6px 0;font-size:11pt;${style}">${box} ${escapeHtml(item.text)}${tag}${note}</p>`;
+          }).join('');
+
+          const fallbackDoc = `
+            <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+            <head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head>
+            <body style="font-family:Calibri,Arial,sans-serif;">
+              <h1 style="font-size:20pt;margin-bottom:4px;">${escapeHtml(title)}</h1>
+              ${subtitle ? `<p style="color:#555;font-style:italic;margin-top:0;">${escapeHtml(subtitle)}</p>` : ''}
+              <hr/>
+              ${htmlRows || '<p>No items.</p>'}
+            </body></html>
+          `;
+          const blob = new Blob([fallbackDoc], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+          triggerDownload(blob, `${safeSlug}.docx`);
+          showToast(`Exported ${safeSlug}.docx`);
+        }
+      }
+
+      // --- 5D. PowerPoint Presentation (.pptx) ---
+      async function exportToPptx() {
+        const { title, subtitle, items, includeNotes, safeSlug } = getExportData();
+
+        if (typeof window.PptxGenJS === 'undefined') {
+          showToast('PowerPoint library still loading. Please try again in a moment.', 'error');
+          return;
+        }
+
+        try {
+          const pptx = new window.PptxGenJS();
+          pptx.layout = 'LAYOUT_16x9';
+          pptx.author = 'Zorklist Beta';
+          pptx.title = title;
+
+          // Slide 1: Clean Minimalist Title Slide
+          const titleSlide = pptx.addSlide();
+          titleSlide.background = { color: '18181B' }; // Deep Zinc-900
+
+          // Subtle accent bar
+          titleSlide.addShape(pptx.ShapeType.rect, {
+            x: 0.8, y: 1.75, w: 0.85, h: 0.08,
+            fill: { color: '6366F1' }
+          });
+
+          titleSlide.addText(title, {
+            x: 0.8, y: 2.0, w: 11.5, h: 1.2,
+            fontSize: 38,
+            bold: true,
+            color: 'FFFFFF',
+            fontFace: 'Arial',
+            valign: 'top'
+          });
+
+          if (subtitle) {
+            titleSlide.addText(subtitle, {
+              x: 0.8, y: 3.25, w: 10.5, h: 0.8,
+              fontSize: 18,
+              color: 'A1A1AA',
+              fontFace: 'Arial',
+              valign: 'top'
+            });
+          }
+
+          const completedCount = items.filter(i => i.completed).length;
+          titleSlide.addText(`ZORKLIST BETA  •  ${items.length} ITEMS (${completedCount} COMPLETED)`, {
+            x: 0.8, y: 4.85, w: 11.0, h: 0.4,
+            fontSize: 11,
+            bold: true,
+            color: '818CF8',
+            fontFace: 'Arial'
+          });
+
+          // Paginate Items onto Content Slides so text never overflows
+          const ITEMS_PER_SLIDE = includeNotes ? 5 : 7;
+          const chunks = [];
+          if (items.length === 0) {
+            chunks.push([]);
+          } else {
+            for (let i = 0; i < items.length; i += ITEMS_PER_SLIDE) {
+              chunks.push(items.slice(i, i + ITEMS_PER_SLIDE));
+            }
+          }
+
+          chunks.forEach((chunk, slideIdx) => {
+            const slide = pptx.addSlide();
+            slide.background = { color: 'FAFAFA' };
+
+            // Top Header Strip
+            slide.addText(title, {
+              x: 0.7, y: 0.42, w: 9.5, h: 0.45,
+              fontSize: 20,
+              bold: true,
+              color: '18181B',
+              fontFace: 'Arial'
+            });
+
+            slide.addText(`Slide ${slideIdx + 1} of ${chunks.length}`, {
+              x: 10.5, y: 0.45, w: 2.1, h: 0.4,
+              fontSize: 11,
+              color: '71717A',
+              align: 'right',
+              fontFace: 'Arial'
+            });
+
+            // Divider line
+            slide.addShape(pptx.ShapeType.line, {
+              x: 0.7, y: 0.95, w: 11.9, h: 0,
+              line: { color: 'E4E4E7', width: 1 }
+            });
+
+            if (chunk.length === 0) {
+              slide.addText('No list items to display.', {
+                x: 0.7, y: 1.5, w: 11.5, h: 0.5,
+                fontSize: 16,
+                italic: true,
+                color: '71717A'
+              });
+              return;
+            }
+
+            let currentY = 1.2;
+            const rowStep = includeNotes ? 0.82 : 0.58;
+
+            chunk.forEach((item) => {
+              const statusSymbol = item.completed ? '☑' : '☐';
+              const tagLabel = (includeNotes && item.tag) ? `  [${item.tag}]` : '';
+
+              slide.addText([
+                {
+                  text: `${statusSymbol}  `,
+                  options: {
+                    fontSize: 16,
+                    bold: true,
+                    color: item.completed ? '4F46E5' : '52525B'
+                  }
+                },
+                {
+                  text: item.text,
+                  options: {
+                    fontSize: 15,
+                    bold: !item.completed,
+                    strike: item.completed,
+                    color: item.completed ? '71717A' : '18181B'
+                  }
+                },
+                {
+                  text: tagLabel,
+                  options: {
+                    fontSize: 11,
+                    bold: true,
+                    color: '4F46E5'
+                  }
+                }
+              ], {
+                x: 0.75,
+                y: currentY,
+                w: 11.8,
+                h: 0.36,
+                fontFace: 'Arial',
+                valign: 'middle'
+              });
+
+              if (includeNotes && item.note) {
+                slide.addText(item.note, {
+                  x: 1.18,
+                  y: currentY + 0.33,
+                  w: 11.2,
+                  h: 0.32,
+                  fontSize: 12,
+                  italic: true,
+                  color: '52525B',
+                  fontFace: 'Arial'
+                });
+              }
+
+              currentY += rowStep;
+            });
+
+            // Footer
+            slide.addText('Exported from Zorklist Beta', {
+              x: 0.7, y: 5.2, w: 6.0, h: 0.3,
+              fontSize: 9,
+              color: 'A1A1AA',
+              fontFace: 'Arial'
+            });
+          });
+
+          await pptx.writeFile({ fileName: `${safeSlug}.pptx` });
+          showToast(`Exported ${safeSlug}.pptx`);
+        } catch (err) {
+          console.error('PPTX export error:', err);
+          showToast('Failed to generate PowerPoint file.', 'error');
+        }
+      }
+
+      // =========================================================================
+      // 6. PREVIEW MODAL LOGIC
+      // =========================================================================
+      function updatePreviewModal() {
+        const contentEl = document.getElementById('previewContent');
+        const tabMd = document.getElementById('tabPreviewMd');
+        const tabTxt = document.getElementById('tabPreviewTxt');
+
+        if (previewFormat === 'md') {
+          contentEl.textContent = generateMdContent();
+          tabMd.className = 'px-2.5 py-1 rounded-md font-mono font-medium bg-white dark:bg-zinc-700 shadow-2xs text-zinc-900 dark:text-white transition';
+          tabTxt.className = 'px-2.5 py-1 rounded-md font-mono font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition';
+        } else {
+          contentEl.textContent = generateTxtContent();
+          tabTxt.className = 'px-2.5 py-1 rounded-md font-mono font-medium bg-white dark:bg-zinc-700 shadow-2xs text-zinc-900 dark:text-white transition';
+          tabMd.className = 'px-2.5 py-1 rounded-md font-mono font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition';
+        }
+      }
+
+      function openPreviewModal() {
+        updatePreviewModal();
+        const modal = document.getElementById('previewModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closePreviewModal() {
+        const modal = document.getElementById('previewModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // 7. EVENT LISTENERS & INITIALIZATION
+      // =========================================================================
+      document.addEventListener('DOMContentLoaded', () => {
+        initTheme();
+        renderList();
+
+        // Theme toggle
+        document.getElementById('btnThemeToggle').addEventListener('click', toggleTheme);
+
+        // Editable List Title & Subtitle
+        const titleInput = document.getElementById('listTitleInput');
+        const subtitleInput = document.getElementById('listSubtitleInput');
+
+        titleInput.addEventListener('input', () => {
+          state.title = titleInput.value;
+          saveState();
+        });
+
+        subtitleInput.addEventListener('input', () => {
+          state.subtitle = subtitleInput.value;
+          saveState();
+        });
+
+        // Toggle optional note input in Add bar
+        const btnToggleNewNote = document.getElementById('btnToggleNewNote');
+        const newNoteContainer = document.getElementById('newNoteContainer');
+        const newItemNote = document.getElementById('newItemNote');
+
+        btnToggleNewNote.addEventListener('click', () => {
+          const isHidden = newNoteContainer.classList.toggle('hidden');
+          if (!isHidden) {
+            newItemNote.focus();
+          }
+        });
+
+        // Add item form submit
+        document.getElementById('addItemForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const textEl = document.getElementById('newItemText');
+          const tagEl = document.getElementById('newItemTag');
+          if (!textEl.value.trim()) return;
+
+          addItem(textEl.value, newItemNote.value, tagEl.value);
+          textEl.value = '';
+          newItemNote.value = '';
+          tagEl.value = '';
+          newNoteContainer.classList.add('hidden');
+          textEl.focus();
+        });
+
+        // Bulk Actions
+        document.getElementById('btnClearCompleted').addEventListener('click', () => {
+          const count = state.items.filter(i => i.completed).length;
+          if (count === 0) return;
+          state.items = state.items.filter(i => !i.completed);
+          saveState();
+          renderList();
+          showToast(`Cleared ${count} completed item${count > 1 ? 's' : ''}`);
+        });
+
+        document.getElementById('btnClearAll').addEventListener('click', () => {
+          if (state.items.length === 0) return;
+          openConfirmModal(
+            'Clear entire list?',
+            'This will remove all items from your current list. This action cannot be undone.',
+            () => {
+              state.items = [];
+              saveState();
+              renderList();
+              showToast('List cleared');
+            }
+          );
+        });
+
+        // Load Example List
+        const loadExampleHandler = () => {
+          const performLoad = () => {
+            state = JSON.parse(JSON.stringify(DEFAULT_LIST));
+            saveState();
+            renderList();
+            showToast('Loaded example list');
+          };
+
+          if (state.items.length > 0) {
+            openConfirmModal(
+              'Load example list?',
+              'Your current list items will be replaced with the sample product launch checklist.',
+              performLoad
+            );
+          } else {
+            performLoad();
+          }
+        };
+
+        document.getElementById('btnLoadExample').addEventListener('click', loadExampleHandler);
+        document.getElementById('btnEmptyLoadExample').addEventListener('click', loadExampleHandler);
+
+        // Confirm Modal buttons
+        document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('btnConfirmProceed').addEventListener('click', () => {
+          if (typeof pendingConfirmCallback === 'function') {
+            pendingConfirmCallback();
+          }
+          closeConfirmModal();
+        });
+        document.getElementById('confirmModal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirmModal') closeConfirmModal();
+        });
+
+        // Export Buttons
+        document.getElementById('exportTxt').addEventListener('click', exportToTxt);
+        document.getElementById('exportMd').addEventListener('click', exportToMd);
+        document.getElementById('exportDocx').addEventListener('click', exportToDocx);
+        document.getElementById('exportPptx').addEventListener('click', exportToPptx);
+
+        // Preview Modal Controls
+        document.getElementById('btnPreviewExport').addEventListener('click', openPreviewModal);
+        document.getElementById('btnClosePreview').addEventListener('click', closePreviewModal);
+        document.getElementById('previewModal').addEventListener('click', (e) => {
+          if (e.target.id === 'previewModal') closePreviewModal();
+        });
+
+        document.getElementById('tabPreviewMd').addEventListener('click', () => {
+          previewFormat = 'md';
+          updatePreviewModal();
+        });
+
+        document.getElementById('tabPreviewTxt').addEventListener('click', () => {
+          previewFormat = 'txt';
+          updatePreviewModal();
+        });
+
+        document.getElementById('btnCopyPreview').addEventListener('click', () => {
+          const text = document.getElementById('previewContent').textContent;
+          const tempArea = document.createElement('textarea');
+          tempArea.value = text;
+          document.body.appendChild(tempArea);
+          tempArea.select();
+          try {
+            document.execCommand('copy');
+            showToast('Copied preview to clipboard');
+          } catch (err) {
+            showToast('Unable to copy text', 'error');
+          }
+          document.body.removeChild(tempArea);
+        });
+
+        // Escape key closes modals
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closePreviewModal();
+            closeConfirmModal();
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
